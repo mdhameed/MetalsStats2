@@ -1,0 +1,190 @@
+<div class="container-fluid mt-4">
+  <!-- Header -->
+  <div class="row mb-4">
+    <div class="col-12">
+      <div class="d-flex justify-content-between align-items-center">
+        <h1 class="display-4 text-primary mb-0">
+          <i class="fas fa-coins me-2"></i>Precious Metals Dashboard
+        </h1>
+        <div class="d-flex align-items-center">
+          <button 
+            class="btn btn-primary me-3" 
+            (click)="refreshData()" 
+            [disabled]="loading">
+            <i class="fas fa-sync-alt me-1" [class.fa-spin]="loading"></i>
+            {{ loading ? 'Refreshing...' : 'Refresh' }}
+          </button>
+          <small class="text-muted" *ngIf="lastUpdated">
+            Last updated: {{ lastUpdated | date:'medium' }}
+          </small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error Message -->
+  <div class="row mb-4" *ngIf="errorMessage">
+    <div class="col-12">
+      <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        {{ errorMessage }}
+        <button type="button" class="btn-close" (click)="clearError()"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Spinner -->
+  <div class="row mb-4" *ngIf="loading && currentPrices.length === 0">
+    <div class="col-12 text-center">
+      <div class="loading-spinner me-2"></div>
+      <span>Loading precious metals data...</span>
+    </div>
+  </div>
+
+  <!-- Current Prices -->
+  <div class="row mb-4" *ngIf="!loading || currentPrices.length > 0">
+    <div class="col-12">
+      <h2 class="h4 mb-3">Current Prices</h2>
+    </div>
+    <div class="col-md-6 mb-3" *ngFor="let price of currentPrices">
+      <div class="card h-100">
+        <div class="card-body text-center">
+          <h5 class="card-title text-capitalize">{{ price.metal }}</h5>
+          <h3 class="card-text display-6 mb-0">
+            ${{ price.price | number:'1.2-2' }}
+          </h3>
+          <small class="text-muted">
+            per ounce (USD)
+          </small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historical Trends -->
+  <div class="row" *ngIf="!loading || hasAnyDailyPrices()">
+    <div class="col-12">
+      <h2 class="h4 mb-3">Price Trends</h2>
+    </div>
+    
+    <!-- Daily Trends -->
+    <div class="col-12 mb-4">
+      <div class="card">
+        <div class="card-header">
+          <h5 class="card-title mb-0">Daily Trends (Last 30 Days)</h5>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-striped table-hover">
+              <thead>
+                <tr>
+                  <th>Metal</th>
+                  <th>Current Price</th>
+                  <th>30 Days Ago</th>
+                  <th>Change</th>
+                  <th>Change %</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let metal of ['Gold', 'Silver']">
+                  <td class="fw-bold">{{ metal }}</td>
+                  <td>${{ getLatestPrice(dailyPrices[metal]) | number:'1.2-2' }}</td>
+                  <td>${{ getEarliestPrice(dailyPrices[metal]) | number:'1.2-2' }}</td>
+                  <td [ngClass]="getPriceChangeClass(calculateTrend(dailyPrices[metal]).change)">
+                    ${{ calculateTrend(dailyPrices[metal]).change | number:'1.2-2' }}
+                  </td>
+                  <td [ngClass]="getPriceChangeClass(calculateTrend(dailyPrices[metal]).change)">
+                    {{ calculateTrend(dailyPrices[metal]).changePercent | number:'1.2-2' }}%
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weekly Trends -->
+    <div class="col-12 mb-4">
+      <div class="card">
+        <div class="card-header">
+          <h5 class="card-title mb-0">Weekly Trends (Last 12 Weeks)</h5>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-striped table-hover">
+              <thead>
+                <tr>
+                  <th>Metal</th>
+                  <th>Current Price</th>
+                  <th>12 Weeks Ago</th>
+                  <th>Change</th>
+                  <th>Change %</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let metal of ['Gold', 'Silver']">
+                  <td class="fw-bold">{{ metal }}</td>
+                  <td>${{ getLatestPrice(weeklyPrices[metal]) | number:'1.2-2' }}</td>
+                  <td>${{ getEarliestPrice(weeklyPrices[metal]) | number:'1.2-2' }}</td>
+                  <td [ngClass]="getPriceChangeClass(calculateTrend(weeklyPrices[metal]).change)">
+                    ${{ calculateTrend(weeklyPrices[metal]).change | number:'1.2-2' }}
+                  </td>
+                  <td [ngClass]="getPriceChangeClass(calculateTrend(weeklyPrices[metal]).change)">
+                    {{ calculateTrend(weeklyPrices[metal]).changePercent | number:'1.2-2' }}%
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Monthly Trends -->
+    <div class="col-12 mb-4">
+      <div class="card">
+        <div class="card-header">
+          <h5 class="card-title mb-0">Monthly Trends (Last 12 Months)</h5>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-striped table-hover">
+              <thead>
+                <tr>
+                  <th>Metal</th>
+                  <th>Current Price</th>
+                  <th>12 Months Ago</th>
+                  <th>Change</th>
+                  <th>Change %</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let metal of ['Gold', 'Silver']">
+                  <td class="fw-bold">{{ metal }}</td>
+                  <td>${{ getLatestPrice(monthlyPrices[metal]) | number:'1.2-2' }}</td>
+                  <td>${{ getEarliestPrice(monthlyPrices[metal]) | number:'1.2-2' }}</td>
+                  <td [ngClass]="getPriceChangeClass(calculateTrend(monthlyPrices[metal]).change)">
+                    ${{ calculateTrend(monthlyPrices[metal]).change | number:'1.2-2' }}
+                  </td>
+                  <td [ngClass]="getPriceChangeClass(calculateTrend(monthlyPrices[metal]).change)">
+                    {{ calculateTrend(monthlyPrices[metal]).changePercent | number:'1.2-2' }}%
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="row mt-5">
+    <div class="col-12 text-center">
+      <small class="text-muted">
+        Data provided by MetalpriceAPI | Auto-refresh every 5 hours
+      </small>
+    </div>
+  </div>
+</div>
