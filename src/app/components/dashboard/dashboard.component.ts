@@ -26,8 +26,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   constructor(private metalsService: MetalsService) {}
 
   ngOnInit(): void {
-    this.loadAllData();
-    this.startAutoRefresh();
+    // Auto-load and auto-refresh disabled; user will click Refresh
   }
 
   ngOnDestroy(): void {
@@ -43,12 +42,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.errorMessage = null;
 
-    // Load current prices
+    // Load only current prices
     this.metalsService.getCurrentPrices().subscribe({
       next: (prices) => {
         this.currentPrices = prices;
         this.lastUpdated = new Date();
-        this.loadHistoricalData();
+        this.loading = false;
       },
       error: (error) => {
         this.handleError('Failed to load current prices', error);
@@ -60,53 +59,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
    * Load historical data for trends
    */
   private loadHistoricalData(): void {
-    const metals = ['Gold', 'Silver'];
-    let completedRequests = 0;
-    const totalRequests = metals.length * 3; // 3 types of historical data per metal
-
-    metals.forEach(metal => {
-      // Load daily prices
-      this.metalsService.getDailyPrices(metal).subscribe({
-        next: (prices) => {
-          this.dailyPrices[metal] = prices;
-          completedRequests++;
-          this.checkAllDataLoaded(completedRequests, totalRequests);
-        },
-        error: (error) => {
-          console.error(`Error loading daily prices for ${metal}:`, error);
-          completedRequests++;
-          this.checkAllDataLoaded(completedRequests, totalRequests);
-        }
-      });
-
-      // Load weekly prices
-      this.metalsService.getWeeklyPrices(metal).subscribe({
-        next: (prices) => {
-          this.weeklyPrices[metal] = prices;
-          completedRequests++;
-          this.checkAllDataLoaded(completedRequests, totalRequests);
-        },
-        error: (error) => {
-          console.error(`Error loading weekly prices for ${metal}:`, error);
-          completedRequests++;
-          this.checkAllDataLoaded(completedRequests, totalRequests);
-        }
-      });
-
-      // Load monthly prices
-      this.metalsService.getMonthlyPrices(metal).subscribe({
-        next: (prices) => {
-          this.monthlyPrices[metal] = prices;
-          completedRequests++;
-          this.checkAllDataLoaded(completedRequests, totalRequests);
-        },
-        error: (error) => {
-          console.error(`Error loading monthly prices for ${metal}:`, error);
-          completedRequests++;
-          this.checkAllDataLoaded(completedRequests, totalRequests);
-        }
-      });
-    });
+    // Historical data disabled
+    this.loading = false;
   }
 
   /**
@@ -129,9 +83,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
    * Start auto-refresh timer
    */
   private startAutoRefresh(): void {
-    this.refreshInterval = setInterval(() => {
-      this.loadAllData();
-    }, this.REFRESH_INTERVAL_MS);
+    // Auto-refresh disabled
   }
 
   /**

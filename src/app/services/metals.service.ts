@@ -30,19 +30,27 @@ export class MetalsService {
    * Get current prices for Gold (XAU) and Silver (XAG)
    */
   getCurrentPrices(): Observable<MetalPrice[]> {
-    const url = `${environment.apiUrl}/latest?api_key=${environment.apiKey}&base=USD&symbols=XAU,XAG`;
-    
+    // MetalpriceAPI latest endpoint. With base=USD and currencies=XAU,XAG, the API returns
+    // rates as units of metal per 1 USD. Convert to USD per 1 unit of metal by inverting.
+    const url = `${environment.apiUrl}/latest?api_key=${environment.apiKey}&base=USD&currencies=XAU,XAG`;
+
     return this.http.get<any>(url).pipe(
       map(response => {
+        const rateXauPerUsd = response?.rates?.XAU;
+        const rateXagPerUsd = response?.rates?.XAG;
+
+        const usdPerXau = rateXauPerUsd ? (1 / rateXauPerUsd) : NaN;
+        const usdPerXag = rateXagPerUsd ? (1 / rateXagPerUsd) : NaN;
+
         const prices: MetalPrice[] = [
           {
             metal: 'Gold',
-            price: response.rates.XAU,
+            price: usdPerXau,
             timestamp: new Date()
           },
           {
             metal: 'Silver',
-            price: response.rates.XAG,
+            price: usdPerXag,
             timestamp: new Date()
           }
         ];
@@ -58,22 +66,25 @@ export class MetalsService {
    */
   getHistoricalPrices(metal: string, startDate: string, endDate: string): Observable<HistoricalPrice[]> {
     const symbol = metal === 'Gold' ? 'XAU' : 'XAG';
-    const url = `${environment.apiUrl}/timeseries?api_key=${environment.apiKey}&base=USD&symbols=${symbol}&start_date=${startDate}&end_date=${endDate}`;
-    
+    // MetalpriceAPI uses the timeframe endpoint for historical ranges
+    const url = `${environment.apiUrl}/timeframe?api_key=${environment.apiKey}&base=USD&currencies=${symbol}&start_date=${startDate}&end_date=${endDate}`;
+
     return this.http.get<any>(url).pipe(
       map(response => {
         const historicalData: HistoricalPrice[] = [];
-        const rates = response.rates;
-        
+        const rates = response?.rates ?? {};
+
         for (const date in rates) {
-          if (rates.hasOwnProperty(date)) {
+          if (Object.prototype.hasOwnProperty.call(rates, date)) {
+            const rateMetalPerUsd = rates[date]?.[symbol];
+            const usdPerMetal = rateMetalPerUsd ? (1 / rateMetalPerUsd) : NaN;
             historicalData.push({
               date: date,
-              price: rates[date][symbol]
+              price: usdPerMetal
             });
           }
         }
-        
+
         return historicalData.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
       }),
       catchError(this.handleError)
@@ -86,7 +97,8 @@ export class MetalsService {
   getDailyPrices(metal: string): Observable<HistoricalPrice[]> {
     const endDate = new Date();
     const startDate = new Date();
-    startDate.setDate(startDate.getDate() - 30);
+    // Limit to last 15 days to fit free plan constraints
+    startDate.setDate(startDate.getDate() - 15);
     
     return this.getHistoricalPrices(metal, this.formatDate(startDate), this.formatDate(endDate));
   }
